@@ -202,7 +202,7 @@ http://localhost:8000/demo
 **Fix:**
 
 ```bash
-docker push arnablogs/python-sample-app-demo:v1
+docker push <dockerhub-username>/python-sample-app-demo:v1
 kubectl delete deploy sample-python-app
 kubectl apply -f deployment.yaml
 ```
