@@ -3,8 +3,6 @@
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-326ce5?style=for-the-badge&logo=kubernetes&logoColor=white)
 ![Minikube](https://img.shields.io/badge/Minikube-FFCB2B?style=for-the-badge&logo=kubernetes&logoColor=black)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Markdown](https://img.shields.io/badge/Markdown-000000?style=for-the-badge&logo=markdown&logoColor=white)
-
 
 ---
 
@@ -13,7 +11,7 @@
 
 This repository documents the process of learning **Kubernetes Services** by deploying a simple Django-based Python application.  
 We will go step by step: building a Docker image, creating a Kubernetes Deployment, and finally exposing it to the outside world using a **NodePort Service**.
-
+````
 ---
 
 ## 📂 Repository Structure
@@ -29,10 +27,13 @@ Here we have:
 * **`devops/`** → The Django application code.
 * **`requirements.txt`** → Dependencies for the application.
 * **`Dockerfile`** → Instructions for building the application’s Docker image.
+* **`deployment.yaml`** → Kubernetes Deployment manifest for running the app in pods.  
+* **`service.yaml`** → Kubernetes Service manifest to expose the app outside the cluster.  
+
 
 ---
 
-## 🐳 Step 1: Build the Docker Image
+## Step 1: Build the Docker Image
 
 Our application is containerized using Docker. The provided Dockerfile is quite simple:
 
@@ -42,29 +43,30 @@ Our application is containerized using Docker. The provided Dockerfile is quite 
 * Installs required dependencies.
 * Exposes **port 8000**, and runs Django with `python manage.py runserver`.
 
-👉 We don’t need to pass extra commands when running the container because the **entrypoint and CMD are already defined**. The container will self-execute on startup.
+ We don’t need to pass extra commands when running the container because the **entrypoint and CMD are already defined**. The container will self-execute on startup.
 
 To build the image:
 
 ```bash
-docker build -t arnablogs/python-sample-app-demo:v1 .
+docker build -t <dockerhub-username>/python-sample-app-demo:v1 .
 ```
+<img width="2910" height="1238" alt="image" src="https://github.com/user-attachments/assets/a48a6337-3e8d-4591-9166-a5f36aa0c9f1" />
 
 ---
 
-## 🚀 Step 2: Push Image to Docker Hub
+## Step 2: Push Image to Docker Hub
 
 **Important:** Kubernetes cannot use images from your local machine. It always pulls images from a container registry (like Docker Hub).
 
 So before creating the Deployment, push the image:
 
 ```bash
-docker push arnablogs/python-sample-app-demo:v1
+docker push <dockerhub-username>/python-sample-app-demo:v1
 ```
 
 ---
 
-## 📦 Step 3: Create a Deployment
+## Step 3: Create a Deployment
 
 Now let’s deploy this image into our Kubernetes cluster using a **Deployment**.
 
@@ -78,34 +80,8 @@ A few important points about the YAML file:
   * If the label in the Service doesn’t match, Kubernetes won’t know which pods to forward traffic to.
 * **Selector:** The Deployment uses the selector to manage pods with this label.
 * **Container name:** `python-app`
-* **Image:** `arnablogs/python-sample-app-demo:v1`
+* **Image:** `<dockerhub-username>/python-sample-app-demo:v1`
 * **Port:** `8000` (from the Dockerfile).
-
-**deployment.yaml**
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: sample-python-app
-  labels:
-    app: sample-python-app
-spec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: sample-python-app
-  template:
-    metadata:
-      labels:
-        app: sample-python-app
-    spec:
-      containers:
-      - name: python-app
-        image: arnablogs/python-sample-app-demo:v1
-        ports:
-        - containerPort: 8000
-```
 
 Apply the deployment:
 
@@ -121,7 +97,7 @@ kubectl get pods -o wide
 
 ---
 
-## 🔍 Step 4: Test Inside the Cluster
+## Step 4: Test Inside the Cluster
 
 At this point, our pods are running but not yet accessible outside the cluster.
 
@@ -138,16 +114,17 @@ To test internally:
    ```bash
    curl -L http://<pod-ip>:8000/demo
    ```
+<img width="2910" height="1186" alt="image" src="https://github.com/user-attachments/assets/7301f377-8ef2-4a91-9201-27d178412c59" />
 
    * The `-L` flag is used because Django often redirects URLs (for example, `/demo` → `/demo/`). Without `-L`, the request might fail.
 
-👉 This works **only inside the cluster**, because pods are attached to the **cluster network**.
+ This works **only inside the cluster**, because pods are attached to the **cluster network**.
 
 If your customers are internal (within the cluster), this is fine. But for **external users**, we need a Service.
 
 ---
 
-## 🌐 Step 5: Create a Service
+## Step 5: Create a Service
 
 We’ll create a **NodePort Service** to expose our app outside the cluster.
 
@@ -159,23 +136,6 @@ Key points:
 * **Port:** 80 (the Service’s internal port).
 * **NodePort:** 30007 (maps external traffic into the cluster).
 
-**service.yaml**
-
-```yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: python-django-app-service
-spec:
-  type: NodePort
-  selector:
-    app: sample-python-app
-  ports:
-    - port: 80
-      targetPort: 8000
-      nodePort: 30007
-```
-
 Apply the service:
 
 ```bash
@@ -184,7 +144,7 @@ kubectl apply -f service.yaml
 
 ---
 
-## 🔑 Step 6: Access the Application
+## Step 6: Access the Application
 
 There are several ways to access the app now:
 
@@ -220,17 +180,22 @@ Now open:
 http://localhost:8000/demo
 ```
 
-✅ You should see the expected Django page.
+ You should see the expected Django page.
+<img width="2934" height="1734" alt="image" src="https://github.com/user-attachments/assets/9ba79486-4937-44bc-a991-158d32f33d4f" />
 
 ---
 
-## 🐞 Errors I Encountered & Fixes
+## Errors I Encountered & Fixes
 
-### ❌ Error 1: Pods stuck in `0/2 READY` with `ImagePullBackOff`
+### Error 1: Pods stuck in `0/2 READY` with `ImagePullBackOff`
+<img width="2910" height="320" alt="image" src="https://github.com/user-attachments/assets/e5140679-3529-40e3-90c9-22f5c7bc37d0" />
+
 
 * Ran `kubectl get deploy` → showed `0/2 ready`.
 * Checked with `kubectl get pods` → status was **ImagePullBackOff**.
 * `kubectl describe pod <pod-id>` showed image pull errors.
+<img width="2910" height="508" alt="image" src="https://github.com/user-attachments/assets/dc536f2d-5a5d-4dc2-ae1d-133277fee108" />
+
 
 **Cause:** Forgot to push the image to Docker Hub.
 
@@ -243,10 +208,11 @@ kubectl apply -f deployment.yaml
 ```
 
 Pods started successfully.
+<img width="2910" height="276" alt="image" src="https://github.com/user-attachments/assets/e0500b3f-d3d7-47ee-8c4e-81af89bf5ec9" />
 
 ---
 
-### ❌ Error 2: NodePort not accessible from browser
+### Error 2: NodePort not accessible from browser
 
 * Tried:
 
@@ -272,7 +238,7 @@ http://localhost:8000/demo
 
 ---
 
-## 🎯 Key Takeaways
+## Key Takeaways
 
 * Always **push your image to Docker Hub** (or another registry) before deploying.
 * **Labels and selectors** are critical — they link Services to the correct pods.
